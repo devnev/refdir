@@ -3,9 +3,6 @@ package refdir
 import (
 	"flag"
 	"fmt"
-	"go/ast"
-	"go/token"
-	"go/types"
 
 	"github.com/devnev/refdir/analysis/refdir/color"
 
@@ -93,7 +90,7 @@ func init() {
 }
 
 func run(pass *analysis.Pass) (any, error) {
-	inspect := pass.ResultOf[inspect.Analyzer].(*inspector.Inspector)
+	inspectorResult := pass.ResultOf[inspect.Analyzer].(*inspector.Inspector)
 
 	var printer Printer = SimplePrinter{Pass: pass}
 	if colorize {
@@ -108,124 +105,7 @@ func run(pass *analysis.Pass) (any, error) {
 	printer = &SortedPrinter{Pass: pass, Printer: printer}
 	defer printer.Flush()
 
-	check := func(ref *ast.Ident, def token.Pos, kind RefKind) {
-		checkRef(printer, pass.Fset, ref, def, kind)
-	}
-
-	// State for keeping track of the receiver type.
-	// No need for a stack as method declarations can only be at file scope.
-	var (
-		funcDecl       *ast.FuncDecl
-		recvType       *types.TypeName
-		beforeFuncType bool
-		currentFunc    *types.Func
-		funcRefGraph   funcRefGraph
-	)
-
-	inspect.Nodes(nil, func(n ast.Node, push bool) (proceed bool) {
-		if !push {
-			if funcDecl == n {
-				funcDecl = nil
-				recvType = nil
-				currentFunc = nil
-			}
-			return true
-		}
-
-		switch node := n.(type) {
-		case *ast.File:
-			if ast.IsGenerated(node) {
-				printer.Info(node.Pos(), "skipping generated file")
-				return false
-			}
-
-		case *ast.FuncDecl:
-			if funcDecl == nil {
-				funcDecl = node
-				beforeFuncType = true
-				currentFunc = pass.TypesInfo.Defs[funcDecl.Name].(*types.Func).Origin()
-			}
-
-		case *ast.FuncType:
-			beforeFuncType = false
-
-		case *ast.Ident:
-			switch def := pass.TypesInfo.Uses[node].(type) {
-			case *types.Var:
-				def = def.Origin()
-				if def.IsField() {
-					printer.Info(node.Pos(), fmt.Sprintf("skipping var ident %s for field %s", node.Name, pass.Fset.Position(def.Pos())))
-				} else if def.Parent() != def.Pkg().Scope() {
-					printer.Info(node.Pos(), fmt.Sprintf("skipping var ident %s with inner parent scope %s", node.Name, pass.Fset.Position(def.Parent().Pos())))
-				} else {
-					check(node, def.Pos(), Var)
-				}
-
-			case *types.Const:
-				if def.Parent() != def.Pkg().Scope() {
-					printer.Info(node.Pos(), fmt.Sprintf("skipping var ident %s with inner parent scope %s", node.Name, pass.Fset.Position(def.Parent().Pos())))
-				} else {
-					check(node, def.Pos(), Const)
-				}
-
-			case *types.Func:
-				def = def.Origin()
-				if def.Parent() != nil && def.Parent() != def.Pkg().Scope() {
-					printer.Info(node.Pos(), fmt.Sprintf("skipping func ident %s with inner parent scope %s", node.Name, pass.Fset.Position(def.Parent().Pos())))
-				} else if isIfaceMethodCall(def) {
-					check(node, def.Pos(), Iface)
-				} else if currentFunc != nil && def == currentFunc {
-					printer.Info(node.Pos(), fmt.Sprintf("skipping func ident %s as self-reference", node.Name))
-				} else if ok, reason := shouldCompare(pass.Fset, node, def.Pos(), Func); !ok {
-					printer.Info(node.Pos(), reason)
-				} else if currentFunc != nil {
-					funcRefGraph.add(node, currentFunc, def)
-				} else {
-					check(node, def.Pos(), Func)
-				}
-
-			case *types.TypeName:
-				if def.Parent() != def.Pkg().Scope() {
-					printer.Info(node.Pos(), fmt.Sprintf("skipping type ident %s with inner parent scope %s", node.Name, pass.Fset.Position(def.Parent().Pos())))
-					break
-				}
-
-				if _, ok := def.Type().Underlying().(*types.Interface); ok {
-					check(node, def.Pos(), Iface)
-					break
-				}
-
-				if funcDecl != nil && beforeFuncType {
-					check(node, def.Pos(), RecvType)
-					recvType = def
-					break
-				}
-				if funcDecl != nil && recvType == def {
-					// Reference to the receiver type within a method type or body
-					break
-				}
-				check(node, def.Pos(), Type)
-
-			default:
-				printer.Info(node.Pos(), fmt.Sprintf("unexpected ident def type %T for %q", pass.TypesInfo.Uses[node], node.Name))
-			}
-		}
-
-		return true
-	})
-
-	checkFuncRefs(funcRefGraph, printer, func(at *ast.Ident, to token.Pos) {
-		check(at, to, Func)
-	})
+	visitInspectorResult(pass, printer, inspectorResult)
 
 	return nil, nil
-}
-
-func isIfaceMethodCall(def *types.Func) bool {
-	if recv := def.Type().(*types.Signature).Recv(); recv != nil {
-		if _, ok := recv.Type().Underlying().(*types.Interface); ok {
-			return true
-		}
-	}
-	return false
 }

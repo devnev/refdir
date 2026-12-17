@@ -6,7 +6,6 @@ import (
 	"go/token"
 )
 
-
 func checkRef(printer Printer, fset *token.FileSet, ref *ast.Ident, def token.Pos, kind RefKind) {
 	if ok, reason := shouldCompare(fset, ref, def, kind); !ok {
 		printer.Info(ref.Pos(), reason)
