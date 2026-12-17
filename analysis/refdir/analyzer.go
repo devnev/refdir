@@ -9,6 +9,7 @@ import (
 
 	"github.com/devnev/refdir/analysis/refdir/color"
 
+	"github.com/dominikbraun/graph"
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/passes/inspect"
 	"golang.org/x/tools/go/ast/inspector"
@@ -152,6 +153,8 @@ func run(pass *analysis.Pass) (any, error) {
 		funcDecl       *ast.FuncDecl
 		recvType       *types.TypeName
 		beforeFuncType bool
+		currentFunc    *types.Func
+		funcRefGraph   funcRefGraph
 	)
 
 	inspect.Nodes(nil, func(n ast.Node, push bool) (proceed bool) {
@@ -159,6 +162,7 @@ func run(pass *analysis.Pass) (any, error) {
 			if funcDecl == n {
 				funcDecl = nil
 				recvType = nil
+				currentFunc = nil
 			}
 			return true
 		}
@@ -174,6 +178,7 @@ func run(pass *analysis.Pass) (any, error) {
 			if funcDecl == nil {
 				funcDecl = node
 				beforeFuncType = true
+				currentFunc = pass.TypesInfo.Defs[funcDecl.Name].(*types.Func).Origin()
 			}
 
 		case *ast.FuncType:
@@ -202,6 +207,10 @@ func run(pass *analysis.Pass) (any, error) {
 				def = def.Origin()
 				if def.Parent() != nil && def.Parent() != def.Pkg().Scope() {
 					printer.Info(node.Pos(), fmt.Sprintf("skipping func ident %s with inner parent scope %s", node.Name, pass.Fset.Position(def.Parent().Pos())))
+				} else if currentFunc != nil && def == currentFunc {
+					printer.Info(node.Pos(), fmt.Sprintf("skipping func ident %s as self-reference", node.Name))
+				} else if currentFunc != nil {
+					funcRefGraph.add(node, currentFunc, def)
 				} else {
 					check(node, def.Pos(), Func)
 				}
@@ -231,5 +240,59 @@ func run(pass *analysis.Pass) (any, error) {
 		return true
 	})
 
+	checkFuncRefs(funcRefGraph, printer, func(at *ast.Ident, to token.Pos) {
+		check(at, to, Func)
+	})
+
 	return nil, nil
 }
+
+type funcRef struct {
+	at     *ast.Ident
+	in, to *types.Func
+}
+
+type funcRefGraph struct {
+	graph graph.Graph[*types.Func, *types.Func]
+	refs  []funcRef
+}
+
+func (g *funcRefGraph) add(at *ast.Ident, in, to *types.Func) {
+	if g.graph == nil {
+		g.graph = graph.New(idFunc[*types.Func], graph.Directed())
+	}
+
+	g.graph.AddVertex(in)
+	g.graph.AddVertex(to)
+	g.graph.AddEdge(in, to)
+	g.refs = append(g.refs, funcRef{at, in, to})
+}
+
+func checkFuncRefs(
+	refGraph funcRefGraph,
+	printer Printer,
+	checker func(at *ast.Ident, to token.Pos),
+) {
+	if len(refGraph.refs) == 0 {
+		return
+	}
+
+	componentIDs := map[*types.Func]int{}
+	components, _ := graph.StronglyConnectedComponents(refGraph.graph)
+	for compIdx, comp := range components {
+		for _, def := range comp {
+			componentIDs[def] = compIdx
+		}
+	}
+	for _, ref := range refGraph.refs {
+		srcComp := componentIDs[ref.in]
+		tgtComp := componentIDs[ref.to]
+		if srcComp == tgtComp {
+			printer.Info(ref.at.Pos(), fmt.Sprintf("skipping func ident reference %s in a recursive cycle", ref.at.Name))
+			continue
+		}
+		checker(ref.at, ref.to.Pos())
+	}
+}
+
+func idFunc[T any](v T) T { return v }
