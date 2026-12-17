@@ -36,6 +36,23 @@ func TestAnalyzer_IgnoredDirs(t *testing.T) {
 	analysistest.Run(t, filepath.Join(wd, "testdata/analysistest"), Analyzer, "./ignoredirs/...")
 }
 
+func TestAnalyzer_IfaceDownDirs(t *testing.T) {
+	colorize = false
+	if err := Analyzer.Flags.Set("iface-dir", "down"); err != nil {
+		t.Fatalf("Failed to set iface-dir flag: %v", err)
+	}
+	t.Cleanup(func() {
+		if err := Analyzer.Flags.Set("iface-dir", "up"); err != nil {
+			t.Errorf("Failed to restore iface-dir flag: %v", err)
+		}
+	})
+	wd, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("Failed to get workdir: %v", err)
+	}
+	analysistest.Run(t, filepath.Join(wd, "testdata/analysistest"), Analyzer, "./ifacedown/...")
+}
+
 func TestDefaultRefOrderIsValid(t *testing.T) {
 	for _, kind := range RefKinds {
 		if _, ok := RefOrder[kind]; !ok {

@@ -25,7 +25,7 @@ go install github.com/devnev/refdir@latest
 refdir ./...
 ```
 
-For each reference type (`func`, `type`, `recvtype`, `var`, `const`) there is a flag `--${type}-dir=[up|down|ignore]` to configure the required direction of references of that type.
+For each reference type (`func`, `type`, `recvtype`, `var`, `const`, `iface`) there is a flag `--${type}-dir=[up|down|ignore]` to configure the required direction of references of that type.
 
 ### `go/analysis`
 

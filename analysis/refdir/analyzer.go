@@ -36,6 +36,7 @@ const (
 	RecvType RefKind = "recvtype"
 	Var      RefKind = "var"
 	Const    RefKind = "const"
+	Iface    RefKind = "iface"
 )
 
 var RefKinds = []RefKind{
@@ -44,6 +45,7 @@ var RefKinds = []RefKind{
 	RecvType,
 	Var,
 	Const,
+	Iface,
 }
 
 type Direction string
@@ -66,6 +68,7 @@ var RefOrder = map[RefKind]Direction{
 	RecvType: Up,
 	Var:      Down,
 	Const:    Down,
+	Iface:    Up,
 }
 
 func init() {
@@ -87,6 +90,7 @@ func init() {
 	addDirectionFlag(RecvType, "direction of references to the receiver type")
 	addDirectionFlag(Var, "direction of references to var declarations")
 	addDirectionFlag(Const, "direction of references to const declarations")
+	addDirectionFlag(Iface, "direction of references to interfaces and their methods")
 }
 
 func run(pass *analysis.Pass) (any, error) {
@@ -207,6 +211,8 @@ func run(pass *analysis.Pass) (any, error) {
 				def = def.Origin()
 				if def.Parent() != nil && def.Parent() != def.Pkg().Scope() {
 					printer.Info(node.Pos(), fmt.Sprintf("skipping func ident %s with inner parent scope %s", node.Name, pass.Fset.Position(def.Parent().Pos())))
+				} else if isIfaceMethodCall(def) {
+					check(node, def.Pos(), Iface)
 				} else if currentFunc != nil && def == currentFunc {
 					printer.Info(node.Pos(), fmt.Sprintf("skipping func ident %s as self-reference", node.Name))
 				} else if currentFunc != nil {
@@ -218,6 +224,11 @@ func run(pass *analysis.Pass) (any, error) {
 			case *types.TypeName:
 				if def.Parent() != def.Pkg().Scope() {
 					printer.Info(node.Pos(), fmt.Sprintf("skipping type ident %s with inner parent scope %s", node.Name, pass.Fset.Position(def.Parent().Pos())))
+					break
+				}
+
+				if _, ok := def.Type().Underlying().(*types.Interface); ok {
+					check(node, def.Pos(), Iface)
 					break
 				}
 
@@ -245,6 +256,15 @@ func run(pass *analysis.Pass) (any, error) {
 	})
 
 	return nil, nil
+}
+
+func isIfaceMethodCall(def *types.Func) bool {
+	if recv := def.Type().(*types.Signature).Recv(); recv != nil {
+		if _, ok := recv.Type().Underlying().(*types.Interface); ok {
+			return true
+		}
+	}
+	return false
 }
 
 type funcRef struct {
