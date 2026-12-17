@@ -109,45 +109,7 @@ func run(pass *analysis.Pass) (any, error) {
 	defer printer.Flush()
 
 	check := func(ref *ast.Ident, def token.Pos, kind RefKind) {
-		if !def.IsValid() {
-			// So far only seen on calls to Error method of error interface
-			printer.Info(ref.Pos(), fmt.Sprintf("got invalid definition position for %q", ref.Name))
-			return
-		}
-
-		if RefOrder[kind] == Ignore {
-			printer.Info(ref.Pos(), fmt.Sprintf("%s reference %s ignored by options", kind, ref.Name))
-			return
-		}
-
-		if pass.Fset.File(ref.Pos()).Name() != pass.Fset.File(def).Name() {
-			printer.Info(ref.Pos(), fmt.Sprintf(`%s reference %s is to definition in separate file (%s)`, kind, ref.Name, pass.Fset.Position(def)))
-			return
-		}
-
-		refLine, defLine := pass.Fset.Position(ref.Pos()).Line, pass.Fset.Position(def).Line
-		if refLine == defLine {
-			printer.Ok(ref.Pos(), fmt.Sprintf(`%s reference %s is on same line as definition (%s)`, kind, ref.Name, pass.Fset.Position(def)))
-			return
-		}
-
-		refBeforeDef := refLine < defLine
-		order := "before"
-		if !refBeforeDef {
-			order = "after"
-		}
-		var message string
-		if verbose {
-			message = fmt.Sprintf(`%s reference %s is %s definition (%s)`, kind, ref.Name, order, pass.Fset.Position(def))
-		} else {
-			message = fmt.Sprintf(`%s reference %s is %s definition`, kind, ref.Name, order)
-		}
-
-		if orderOk := refBeforeDef == (RefOrder[kind] == Down); orderOk {
-			printer.Ok(ref.Pos(), message)
-		} else {
-			printer.Error(ref.Pos(), message)
-		}
+		checkRef(printer, pass.Fset, ref, def, kind)
 	}
 
 	// State for keeping track of the receiver type.
@@ -214,6 +176,8 @@ func run(pass *analysis.Pass) (any, error) {
 					check(node, def.Pos(), Iface)
 				} else if currentFunc != nil && def == currentFunc {
 					printer.Info(node.Pos(), fmt.Sprintf("skipping func ident %s as self-reference", node.Name))
+				} else if ok, reason := shouldCompare(pass.Fset, node, def.Pos(), Func); !ok {
+					printer.Info(node.Pos(), reason)
 				} else if currentFunc != nil {
 					funcRefGraph.add(node, currentFunc, def)
 				} else {
