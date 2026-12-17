@@ -1,13 +1,13 @@
 # yaml-language-server: $schema=https://json.schemastore.org/golangci-lint.json
-linters-settings:
-  custom:
-    refdir:
-      type: module
-      settings:
-        directions:
-          func: up
-
+version: "2"
 linters:
-  disable-all: true
+  default: none
   enable:
     - refdir
+  settings:
+    custom:
+      refdir:
+        type: module
+        settings:
+          directions:
+            func: up
