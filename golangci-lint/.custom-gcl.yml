@@ -2,4 +2,4 @@ version: v2.16.0
 plugins:
   - module: github.com/devnev/refdir
     import: github.com/devnev/refdir/golangci-lint
-    version: v0.7.0
+    version: v0.7.1
