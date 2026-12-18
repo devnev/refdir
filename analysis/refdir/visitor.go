@@ -85,7 +85,7 @@ func (v *visitor) handleFuncDecl(node *ast.FuncDecl) bool {
 	return true
 }
 
-func (v *visitor) handleFuncType(node *ast.FuncType) bool {
+func (v *visitor) handleFuncType(_ *ast.FuncType) bool {
 	v.beforeFuncType = false
 
 	return true
@@ -114,11 +114,12 @@ func (v *visitor) handleIdent(node *ast.Ident) bool {
 
 func (v *visitor) handleVarRef(node *ast.Ident, def *types.Var) {
 	def = def.Origin()
-	if def.IsField() {
+	switch {
+	case def.IsField():
 		v.printer.Info(node.Pos(), fmt.Sprintf("skipping var ident %s for field %s", node.Name, v.pass.Fset.Position(def.Pos())))
-	} else if def.Parent() != def.Pkg().Scope() {
+	case def.Parent() != def.Pkg().Scope():
 		v.printer.Info(node.Pos(), fmt.Sprintf("skipping var ident %s with inner parent scope %s", node.Name, v.pass.Fset.Position(def.Parent().Pos())))
-	} else {
+	default:
 		v.check(node, def.Pos(), Var)
 	}
 }

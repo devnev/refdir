@@ -1,3 +1,4 @@
+// Command refdir runs the refdir analyzer as a standalone tool.
 package main
 
 import (
@@ -120,9 +121,9 @@ func gatherDiags(graph *checker.Graph) (diags []diagKey, haveErrs bool, haveMsgs
 
 func printFlagsAndExit() {
 	type flagInfo struct {
-		Name  string
-		Bool  bool
-		Usage string
+		Name  string `json:"Name"`
+		Bool  bool   `json:"Bool"`
+		Usage string `json:"Usage"`
 	}
 	var flags []flagInfo
 	refdir.Analyzer.Flags.VisitAll(func(f *flag.Flag) {
@@ -161,12 +162,14 @@ func printDiags(diags []diagKey, color bool) {
 	}
 }
 
+const exitIssuesFound = 3
+
 func exitWithCode(haveErrs, haveMsgs bool) {
 	if haveErrs {
 		os.Exit(1)
 	}
 	if haveMsgs {
-		os.Exit(3)
+		os.Exit(exitIssuesFound)
 	}
 	os.Exit(0)
 }
@@ -200,9 +203,11 @@ func (versionFlag) Set(s string) error {
 	if err != nil {
 		log.Fatal(err)
 	}
-	defer f.Close()
 	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {
+		log.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
 		log.Fatal(err)
 	}
 	fmt.Printf("%s version %s buildID=%02x\n", exe, version, h.Sum(nil))

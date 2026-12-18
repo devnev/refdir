@@ -10,7 +10,6 @@ import (
 )
 
 func TestAnalyzer_DefaultDirs(t *testing.T) {
-	colorize = false
 	wd, err := os.Getwd()
 	if err != nil {
 		t.Fatalf("Failed to get workdir: %v", err)
@@ -19,7 +18,6 @@ func TestAnalyzer_DefaultDirs(t *testing.T) {
 }
 
 func TestAnalyzer_IgnoredDirs(t *testing.T) {
-	colorize = false
 	defaultDir := RefOrder[Func]
 	if err := Analyzer.Flags.Set("func-dir", "ignore"); err != nil {
 		t.Fatalf("Failed to set func-dir flag: %v", err)
@@ -37,7 +35,6 @@ func TestAnalyzer_IgnoredDirs(t *testing.T) {
 }
 
 func TestAnalyzer_IfaceDownDirs(t *testing.T) {
-	colorize = false
 	if err := Analyzer.Flags.Set("iface-dir", "down"); err != nil {
 		t.Fatalf("Failed to set iface-dir flag: %v", err)
 	}

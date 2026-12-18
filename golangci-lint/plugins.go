@@ -1,3 +1,4 @@
+// Package golangcilint provides a golangci-lint module plugin for the refdir analyzer.
 package golangcilint
 
 import (

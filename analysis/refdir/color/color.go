@@ -1,3 +1,4 @@
+// Package color provides minimal ANSI terminal colors.
 package color
 
 import "runtime"

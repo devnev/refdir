@@ -1,0 +1,62 @@
+version: "2"
+linters:
+  default: all
+  disable:
+    # Arbitrary metric thresholds.
+    - cyclop
+    - dupl
+    - funlen
+    - gocognit
+    - gocyclo
+    - lll
+    - maintidx
+    - nestif
+    - varnamelen
+    # Conflict with the analyzer/driver design or would need significant changes.
+    - depguard
+    - err113
+    - exhaustruct
+    - exhaustruct_v5
+    - forcetypeassert
+    - forbidigo
+    - gochecknoglobals
+    - gochecknoinits
+    - ireturn
+    - nilnil
+    - noinlineerr
+    - noctx
+    # Tests mutate analyzer globals via flags, so t.Parallel would race.
+    - paralleltest
+    - testpackage
+    - wrapcheck
+    # Descriptive named returns (gatherDiags, handleNode) are the project style.
+    - nonamedreturns
+    # Its --fix pass rewrites style beyond reported issues (splits if-init
+    # statements, inserts blank lines), which conflicts with project style.
+    - wsl_v5
+    # Demands blank lines before every return; conflicts with project style.
+    - nlreturn
+    # Deprecated.
+    - gomodguard
+    - wsl
+  settings:
+    gosec:
+      # G204: tests intentionally exec a variable binary path.
+      # G304: -V=full intentionally hashes the binary at a variable path.
+      excludes:
+        - G204
+        - G304
+  exclusions:
+    # Example fixture packages intentionally violate ordering conventions.
+    paths:
+      - analysis/refdir/internal
+      - analysis/refdir/testdata
+    rules:
+      # Doc-comment churn on every exported symbol.
+      - linters: [revive]
+        text: "^exported:"
+      # The -flags output must match the go command's vetflag struct exactly;
+      # its json tags are the wire contract, not a naming-convention choice.
+      - path: "^main\\.go$"
+        linters: [tagliatelle]
+        text: "json\\(camel\\)"

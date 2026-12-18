@@ -1,3 +1,5 @@
+// Package refdir implements an analyzer that reports potential
+// reference-to-declaration ordering issues within a file.
 package refdir
 
 import (
@@ -17,10 +19,7 @@ var Analyzer = &analysis.Analyzer{
 	Requires: []*analysis.Analyzer{inspect.Analyzer},
 }
 
-var (
-	verbose  bool
-	colorize bool
-)
+var verbose bool
 
 type RefKind string
 
