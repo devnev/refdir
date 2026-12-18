@@ -11,7 +11,7 @@ import (
 
 var Analyzer = &analysis.Analyzer{
 	Name:     "refdir",
-	Doc:      "Report potential reference-to-decleration ordering issues",
+	Doc:      "Report potential reference-to-declaration ordering issues",
 	Run:      run,
 	Flags:    flag.FlagSet{},
 	Requires: []*analysis.Analyzer{inspect.Analyzer},

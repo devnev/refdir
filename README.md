@@ -2,7 +2,7 @@
 
 [![Go Report Card](https://goreportcard.com/badge/github.com/devnev/refdir)](https://goreportcard.com/report/github.com/devnev/refdir)
 
-This linter was start as a fork from the [vertfn linter by
+This linter was started as a fork from the [vertfn linter by
 @nikolaydubina](https://github.com/nikolaydubina/vertfn). However it is a
 significant departure in scope from that linter.
 
@@ -10,9 +10,9 @@ significant departure in scope from that linter.
 
 > **Vertical Ordering**
 >
-> In general we want function call dependencies to point in the downward direction. That is, a function that is called should be bellow a function that does the calling. This creates a nice flow down the source code module from the high level to low level.
+> In general we want function call dependencies to point in the downward direction. That is, a function that is called should be below a function that does the calling. This creates a nice flow down the source code module from the high level to low level.
 >
-> As in newspaper articles, we expect the most important concepts to come first, and we expect them to be expressed with the least amount of polluting detail. We expect the low-level details to come last. This allows us to skim source files, getting the gist from the frist few functions, without having to immerge ourselves in the details.
+> As in newspaper articles, we expect the most important concepts to come first, and we expect them to be expressed with the least amount of polluting detail. We expect the low-level details to come last. This allows us to skim source files, getting the gist from the first few functions, without having to immerse ourselves in the details.
 >
 > — Clean Code, Chapter 5, p84, Robert C. Martin, 2009
 
@@ -40,6 +40,14 @@ The subpackage `golangci-lint` provides a [module plugin] for golangci-lint. Exa
 [module plugin]: https://golangci-lint.run/plugins/module-plugins
 [.custom-gcl.yml]: ./golangci-lint/.custom-gcl.yml
 [.golangci.yml]: ./golangci-lint/.golangci.yml
+
+### go vet tool
+
+The standalone binary supports being run as a `go vet` tool, e.g.
+
+```bash
+go vet -vettool=$(which refdir) ./...
+```
 
 ## Example
 
