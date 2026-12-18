@@ -45,9 +45,9 @@ func (p *Plugin) BuildAnalyzers() ([]*analysis.Analyzer, error) {
 			return nil, err
 		}
 	}
-	if err := refdir.Analyzer.Flags.Set("color", "false"); err != nil {
-		return nil, fmt.Errorf("failed to disable color setting: %w", err)
-	}
+	// if err := refdir.Analyzer.Flags.Set("color", "false"); err != nil {
+	// 	return nil, fmt.Errorf("failed to disable color setting: %w", err)
+	// }
 	return []*analysis.Analyzer{refdir.Analyzer}, nil
 }
 

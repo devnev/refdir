@@ -4,8 +4,6 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/devnev/refdir/analysis/refdir/color"
-
 	"golang.org/x/tools/go/analysis"
 	"golang.org/x/tools/go/analysis/passes/inspect"
 	"golang.org/x/tools/go/ast/inspector"
@@ -69,7 +67,6 @@ var RefOrder = map[RefKind]Direction{
 
 func init() {
 	Analyzer.Flags.BoolVar(&verbose, "verbose", false, `print all details`)
-	Analyzer.Flags.BoolVar(&colorize, "color", true, `colorize terminal`)
 	addDirectionFlag := func(kind RefKind, desc string) {
 		Analyzer.Flags.Func(string(kind)+"-dir", fmt.Sprintf("%s (default %s)", desc, RefOrder[kind]), func(s string) error {
 			switch dir := Direction(s); dir {
@@ -91,20 +88,7 @@ func init() {
 
 func run(pass *analysis.Pass) (any, error) {
 	inspectorResult := pass.ResultOf[inspect.Analyzer].(*inspector.Inspector)
-
-	var printer Printer = SimplePrinter{Pass: pass}
-	if colorize {
-		printer = ColorPrinter{
-			Pass:       pass,
-			ColorError: color.Red,
-			ColorInfo:  color.Gray,
-			ColorOk:    color.Green,
-		}
-	}
-	printer = VerbosePrinter{Verbose: verbose, Printer: printer}
-	printer = &SortedPrinter{Pass: pass, Printer: printer}
-	defer printer.Flush()
-
+	printer := Printer{Pass: pass, Verbose: verbose}
 	visitInspectorResult(pass, printer, inspectorResult)
 
 	return nil, nil

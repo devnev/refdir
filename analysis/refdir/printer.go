@@ -2,106 +2,45 @@ package refdir
 
 import (
 	"go/token"
-	"sort"
 
-	"github.com/devnev/refdir/analysis/refdir/color"
 	"golang.org/x/tools/go/analysis"
 )
 
-type Printer interface {
-	Error(p token.Pos, s string)
-	Info(p token.Pos, s string)
-	Ok(p token.Pos, s string)
-	Flush()
-}
+const (
+	CategoryInfo = "info"
+	CategoryOK   = "ok"
+)
 
-type SimplePrinter struct {
-	Pass *analysis.Pass
-}
-
-func (c SimplePrinter) Error(p token.Pos, s string) { c.Pass.Reportf(p, "%s", s) }
-
-func (c SimplePrinter) Info(p token.Pos, s string) { c.Pass.Reportf(p, "%s", s) }
-
-func (c SimplePrinter) Ok(p token.Pos, s string) { c.Pass.Reportf(p, "%s", s) }
-
-func (c SimplePrinter) Flush() {}
-
-type VerbosePrinter struct {
-	Verbose bool
-	Printer Printer
-}
-
-func (c VerbosePrinter) Error(p token.Pos, s string) { c.Printer.Error(p, s) }
-
-func (c VerbosePrinter) Info(p token.Pos, s string) {
-	if c.Verbose {
-		c.Printer.Info(p, s)
-	}
-}
-
-func (c VerbosePrinter) Ok(p token.Pos, s string) {
-	if c.Verbose {
-		c.Printer.Ok(p, s)
-	}
-}
-
-func (c VerbosePrinter) Flush() {}
-
-type ColorPrinter struct {
-	ColorError color.Color
-	ColorInfo  color.Color
-	ColorOk    color.Color
-	Pass       *analysis.Pass
-}
-
-func (c ColorPrinter) Error(p token.Pos, s string) {
-	c.Pass.Reportf(p, "%s", color.Colorize(c.ColorError, s))
-}
-
-func (c ColorPrinter) Info(p token.Pos, s string) {
-	c.Pass.Reportf(p, "%s", color.Colorize(c.ColorInfo, s))
-}
-
-func (c ColorPrinter) Ok(p token.Pos, s string) {
-	c.Pass.Reportf(p, "%s", color.Colorize(c.ColorOk, s))
-}
-
-func (c ColorPrinter) Flush() {}
-
-// function call at position
-type pcall struct {
-	p token.Pos
-	f func()
-}
-
-// SortedPrinter defers printin until Flush is called.
-// Sorts print calls by line number of position.
-type SortedPrinter struct {
-	Printer Printer
+type Printer struct {
 	Pass    *analysis.Pass
-	prints  []pcall
+	Verbose bool
 }
 
-func (c *SortedPrinter) Flush() {
-	sort.Slice(c.prints, func(i, j int) bool {
-		iln := c.Pass.Fset.Position(c.prints[i].p).Line
-		jln := c.Pass.Fset.Position(c.prints[j].p).Line
-		return iln < jln
+func (p Printer) Error(pos token.Pos, msg string) {
+	p.Pass.Report(analysis.Diagnostic{
+		Pos:     pos,
+		Message: msg,
 	})
-	for _, pc := range c.prints {
-		pc.f()
+}
+
+func (p Printer) Info(pos token.Pos, msg string) {
+	if !p.Verbose {
+		return
 	}
+	p.Pass.Report(analysis.Diagnostic{
+		Pos:      pos,
+		Category: CategoryInfo,
+		Message:  msg,
+	})
 }
 
-func (c *SortedPrinter) Error(p token.Pos, s string) {
-	c.prints = append(c.prints, pcall{p: p, f: func() { c.Printer.Error(p, s) }})
-}
-
-func (c *SortedPrinter) Info(p token.Pos, s string) {
-	c.prints = append(c.prints, pcall{p: p, f: func() { c.Printer.Info(p, s) }})
-}
-
-func (c *SortedPrinter) Ok(p token.Pos, s string) {
-	c.prints = append(c.prints, pcall{p: p, f: func() { c.Printer.Ok(p, s) }})
+func (p Printer) Ok(pos token.Pos, msg string) {
+	if !p.Verbose {
+		return
+	}
+	p.Pass.Report(analysis.Diagnostic{
+		Pos:      pos,
+		Category: CategoryOK,
+		Message:  msg,
+	})
 }
